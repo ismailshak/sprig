@@ -77,8 +77,8 @@ func TestPhoto_ThePageShowsThePhotoWhenItWasUploadedAndByWhom(t *testing.T) {
 		t.Fatalf("status = %d, want %d:\n%s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	page := rec.Body.String()
-	if got, want := images(page), []string{photoFullPath(bigFellaID, photoID)}; len(got) != 1 || got[0] != want[0] {
-		t.Errorf("the page's images are %v, want %v", got, want)
+	if got := images(page); len(got) == 0 || got[0] != photoFullPath(bigFellaID, photoID) {
+		t.Errorf("the page's images are %v, want the photo at %s first", got, photoFullPath(bigFellaID, photoID))
 	}
 	if !strings.Contains(text(page), "Uploaded yesterday by Ravi") {
 		t.Errorf("the page does not say when and by whom:\n%s", text(page))
@@ -260,5 +260,18 @@ func TestPhoto_TheImageHasThePhotosWidthAndHeightOnIt(t *testing.T) {
 	img := readHTML(page).first(isTag("img"), attrIs("src", photoFullPath(bigFellaID, photoID)))
 	if img.attr("width") != fmt.Sprint(row.Width) || img.attr("height") != fmt.Sprint(row.Height) {
 		t.Errorf("the image is %s, want width %d and height %d", img, row.Width, row.Height)
+	}
+}
+
+func TestPhoto_ThePhotoIsALinkToItsFullImage(t *testing.T) {
+	f := plantFormOn(t)
+	photoID := f.storedPhoto(t, bigFellaID, readerID, thursday)
+
+	page := f.photoPage(t, bigFellaID, photoID, false, "").Body.String()
+
+	full := photoFullPath(bigFellaID, photoID)
+	link := readHTML(page).first(isTag("a"), attrIs("href", full))
+	if link.first(isTag("img"), attrIs("src", full)) == nil {
+		t.Errorf("no link to %s holds the photo:\n%s", full, page)
 	}
 }

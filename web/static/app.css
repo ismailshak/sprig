@@ -2888,9 +2888,76 @@ img[data-photo].photo--fade { transition: opacity .15s; }
   overflow: hidden;
 }
 
+/* Pressing the photo opens it larger, in the lightbox or the browser's own
+   image viewer. */
+a.photo__pic { cursor: zoom-in; }
+
 .photo__img { display: block; width: 100%; height: 100%; }
 
 .photo__meta { margin: 12px 0 0; font-size: 14px; color: var(--ink-2); }
+
+/* The lightbox is black in light and dark mode, because a tinted background
+   changes how the photo's colours look. The backdrop is clear so the page
+   shows through as the black fades during a drag down. touch-action: none
+   stops the browser scrolling or zooming the page, because the lightbox
+   script zooms and pans the image itself. */
+dialog.lightbox {
+  margin: 0; padding: 0; border: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  background: #000;
+  overflow: hidden;
+  touch-action: none;
+  transition: background-color .2s var(--ease);
+  user-select: none;
+  -webkit-user-select: none;
+}
+dialog.lightbox[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fade .18s var(--ease);
+}
+dialog.lightbox::backdrop { background: none; }
+
+.lightbox__img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  transition: transform .2s var(--ease);
+}
+/* No transition while a pointer, the wheel or a trackpad pinch moves the
+   photo. */
+dialog.lightbox.lightbox--moving,
+.lightbox--moving .lightbox__img { transition: none; }
+/* A pan released while moving slows to a stop. */
+.lightbox--glide .lightbox__img { transition: transform .45s cubic-bezier(.2, .8, .3, 1); }
+
+.lightbox__img { cursor: zoom-in; }
+.lightbox--zoomed .lightbox__img { cursor: grab; }
+.lightbox--zoomed.lightbox--moving .lightbox__img { cursor: grabbing; }
+
+.lightbox__close {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  z-index: 1;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.lightbox[open] { animation: none; }
+  dialog.lightbox, .lightbox__img, .lightbox--glide .lightbox__img { transition: none; }
+}
 
 @media (min-width: 900px) {
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
