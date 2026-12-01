@@ -2,6 +2,9 @@ import { people, plants as seeded } from '../harness/garden';
 import { photos as files } from '../harness/photos';
 import { signIn } from '../harness/signin';
 import { expect, test } from '../harness/test';
+import type { PhotoFormScreen } from '../screens/photo-form';
+import type { PlantScreen } from '../screens/plant';
+import { photoPage, photosPage, type PhotosScreen } from '../screens/photos';
 
 // The seed has no photos, so every flow that needs one adds it first. Adding
 // needs the page's script for the resize, so those flows run with JavaScript
@@ -53,6 +56,15 @@ test("pressing the picture at the top of a plant's page opens that photo's page 
   await expect(photo.meta()).toHaveText('Uploaded today by you');
 });
 
+async function addPhotoAndOpenIt(plant: PlantScreen, photoForm: PhotoFormScreen, photos: PhotosScreen): Promise<void> {
+  await plant.open(seeded.bigFella);
+  await plant.addPhoto().click();
+  await photoForm.choose(files.gpsTagged);
+  await expect(photoForm.preview()).toBeVisible();
+  await photoForm.submit();
+  await photos.openTile(0);
+}
+
 test("deleting a photo asks first and then removes it from the plant's page @js", async ({
   page,
   plant,
@@ -60,12 +72,7 @@ test("deleting a photo asks first and then removes it from the plant's page @js"
   photos,
   photo,
 }) => {
-  await plant.open(seeded.bigFella);
-  await plant.addPhoto().click();
-  await photoForm.choose(files.gpsTagged);
-  await expect(photoForm.preview()).toBeVisible();
-  await photoForm.submit();
-  await photos.openTile(0);
+  await addPhotoAndOpenIt(plant, photoForm, photos);
 
   await photo.askToDelete();
   await expect(photo.foot()).toContainText('Delete this photo?');
@@ -77,6 +84,63 @@ test("deleting a photo asks first and then removes it from the plant's page @js"
   await expect(page.getByText('No photos yet')).toBeVisible();
   await plant.open(seeded.bigFella);
   await expect(plant.stripPhotos()).toHaveCount(0);
+});
+
+test("Back closes a photo's lightbox and stays on the photo's page @js", async ({
+  page,
+  plant,
+  photoForm,
+  photos,
+  photo,
+}) => {
+  await addPhotoAndOpenIt(plant, photoForm, photos);
+  const photoURL = page.url();
+
+  await photo.link().click();
+  await expect(photo.lightbox()).toBeVisible();
+  await expect(photo.lightbox()).toHaveAccessibleName(`Photo of ${seeded.bigFella.name}`);
+  await expect(photo.closeButton()).toBeFocused();
+  await page.goBack();
+
+  await expect(photo.lightbox()).toBeHidden();
+  expect(page.url()).toBe(photoURL);
+  await expect(photo.link()).toBeFocused();
+  await page.goBack();
+  await expect(page).toHaveURL(photosPage);
+});
+
+test("after a photo's lightbox is closed, Back goes to Photos @js", async ({
+  page,
+  plant,
+  photoForm,
+  photos,
+  photo,
+}) => {
+  await addPhotoAndOpenIt(plant, photoForm, photos);
+
+  await photo.link().click();
+  await photo.closeButton().click();
+  await expect(photo.lightbox()).toBeHidden();
+  await expect(photo.link()).toBeFocused();
+
+  await photo.link().click();
+  await expect(photo.lightbox()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(photo.lightbox()).toBeHidden();
+
+  await photo.link().click();
+  await expect(photo.lightbox()).toBeVisible();
+  await photo.dragDown(200);
+  await expect(photo.lightbox()).toBeHidden();
+
+  await photo.link().click();
+  await expect(photo.lightbox()).toBeVisible();
+  await photo.clickOutsidePhoto();
+  await expect(photo.lightbox()).toBeHidden();
+
+  await expect(page).toHaveURL(photoPage);
+  await page.goBack();
+  await expect(page).toHaveURL(photosPage);
 });
 
 // The resize happens in the browser, so a browser running no script cannot

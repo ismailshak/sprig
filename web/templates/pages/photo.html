@@ -1,7 +1,8 @@
 {{define "title"}}Photo of {{.Name}} · sprig{{end}}
 
-{{/* A page rather than a lightbox, so the back button works and the URL can be
-     shared. The back link goes to the plant's Photos page. */}}
+{{/* The back link goes to the plant's Photos page. The photo is a link to
+     the full image. With JavaScript, pressing it opens the lightbox below
+     instead. */}}
 {{define "main"}}
 <header class="topbar topbar--back">
 <a class="backlink" href="{{.Back}}">{{template "icon-back"}}Photos</a>
@@ -10,9 +11,9 @@
      the caption under the photo. */}}
 <h1 class="visually-hidden">Photo of {{.Name}}</h1>
 <div class="app__body app__body--photo">
-{{/* The box has the photo's own proportions, so the browser lays it out
+{{/* The link has the photo's own proportions, so the browser lays it out
      before the photo arrives and the caption under it does not move. */}}
-<div class="photo__pic" style="aspect-ratio: {{.Width}} / {{.Height}}"><img class="photo__img" src="{{.Src}}" alt="Photo of {{.Name}}" width="{{.Width}}" height="{{.Height}}" data-photo></div>
+<a class="photo__pic" id="photo-link" href="{{.Src}}" style="aspect-ratio: {{.Width}} / {{.Height}}"><img class="photo__img" src="{{.Src}}" alt="Photo of {{.Name}}" width="{{.Width}}" height="{{.Height}}" data-photo></a>
 <p class="photo__meta">{{.When}} by {{.Who}}</p>
 {{template "photo-foot" .}}
 </div>
@@ -43,4 +44,12 @@
 {{end}}
 </div>{{end}}{{end}}
 
+{{/* Only the lightbox script opens this dialog. */}}
+{{define "overlay"}}<dialog class="lightbox" id="lightbox" aria-label="Photo of {{.Name}}">
+<form method="dialog"><button class="lightbox__close">Close</button></form>
+<img class="lightbox__img" src="{{.Src}}" alt="Photo of {{.Name}}" width="{{.Width}}" height="{{.Height}}" draggable="false">
+</dialog>{{end}}
+
 {{define "nav"}}{{template "tabs" "Under Plants"}}{{end}}
+
+{{define "script"}}<script src="{{asset "lightbox.js"}}" defer></script>{{end}}

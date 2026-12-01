@@ -9,6 +9,46 @@ export class PhotoScreen {
     return this.page.getByRole('img', { name: /^Photo of / });
   }
 
+  // The photo is a link to the full image. With JavaScript, pressing it opens
+  // the lightbox instead.
+  link(): Locator {
+    return this.page.getByRole('link', { name: /^Photo of / });
+  }
+
+  // The dialog showing the photo over the whole screen, named after the plant.
+  lightbox(): Locator {
+    return this.page.getByRole('dialog', { name: /^Photo of / });
+  }
+
+  closeButton(): Locator {
+    return this.lightbox().getByRole('button', { name: 'Close' });
+  }
+
+  async dragDown(distance: number): Promise<void> {
+    const box = await this.lightbox().boundingBox();
+    if (!box) throw new Error('dragDown: the lightbox is not on screen');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await this.page.mouse.move(x, y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(x, y + distance, { steps: 10 });
+    await this.page.mouse.up();
+  }
+
+  // clickOutsidePhoto clicks the black between the photo and the edge of the
+  // lightbox, on the side where that gap is wider. The gap is measured
+  // because it depends on the photo's proportions and the screen's.
+  async clickOutsidePhoto(): Promise<void> {
+    const box = await this.lightbox().boundingBox();
+    const photo = await this.lightbox().getByRole('img').boundingBox();
+    if (!box || !photo) throw new Error('clickOutsidePhoto: the lightbox is not on screen');
+    const above = photo.y - box.y;
+    const beside = photo.x - box.x;
+    if (Math.max(above, beside) < 2) throw new Error('clickOutsidePhoto: the photo fills the lightbox');
+    const position = above >= beside ? { x: box.width / 2, y: above / 2 } : { x: beside / 2, y: box.height / 2 };
+    await this.lightbox().click({ position });
+  }
+
   // The line under the picture: when it was taken or uploaded, and by whom.
   meta(): Locator {
     return this.page.getByText(/^(Uploaded|Taken) /);
