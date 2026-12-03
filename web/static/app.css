@@ -8,6 +8,12 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* touch-action: manipulation turns off double-tap zoom and leaves panning and
+   pinch on. It is set on every element rather than on html in case a browser
+   does not apply html's value to a touch inside a scrolling element such as
+   .app__main. */
+* { touch-action: manipulation; }
+
 /* !important, because the browser's own rule for the hidden attribute loses to
    any class below that sets display. */
 [hidden] { display: none !important; }
@@ -634,9 +640,11 @@ body:has(dialog[open]) { overscroll-behavior: none; }
   color: var(--accent-ink); font-weight: 600;
 }
 
+/* 16px, because iOS zooms the page to a focused field whose text is smaller
+   than 16px. */
 .input {
   width: 100%; margin-top: 8px; padding: 11px 12px;
-  font: inherit; font-size: 15px;
+  font: inherit; font-size: 16px;
   color: var(--ink); background: var(--bg);
   border: 1px solid var(--line); border-radius: var(--radius);
 }
@@ -1148,8 +1156,8 @@ legend.section__head + * { clear: both; }
   color: var(--ink-2);
 }
 
-.input--tiny { width: 62px; margin-top: 0; padding: 6px 8px; font-size: 15px; }
-.input--unit { width: auto; max-width: 100%; margin-top: 0; padding: 6px 6px; font-size: 14px; }
+.input--tiny { width: 62px; margin-top: 0; padding: 6px 8px; }
+.input--unit { width: auto; max-width: 100%; margin-top: 0; padding: 6px 6px; }
 
 /* A row being edited has buttons in place of the due date, so its parts are
    closer together than in a closed row. It is taller than one line, so its

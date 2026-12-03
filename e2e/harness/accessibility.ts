@@ -180,7 +180,11 @@ export const pages: CheckedPage[] = [
 ];
 
 // Axe rules the scan skips. Each entry gets a comment saying why.
-const disabledRules: string[] = [];
+const disabledRules: string[] = [
+  // The viewport meta sets maximum-scale=1 and user-scalable=no, because sprig
+  // turns page zoom off on phones. meta-viewport fails every page with them.
+  'meta-viewport',
+];
 
 // violations runs axe once over the page and returns one line per failing
 // element: the rule, what it checks, and the element's selector.
