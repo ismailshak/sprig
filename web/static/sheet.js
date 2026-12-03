@@ -13,8 +13,9 @@
    A sheet is swapped into the page by htmx, so the htmx and click listeners
    are on the document and find the sheet from the event. The touch listeners
    are added to each sheet's dialog when it is made modal, because a
-   non-passive touchmove listener on the document would make every scroll on
-   the page wait for this script. */
+   non-passive touchmove listener on the document makes every scroll on the
+   page wait for the main thread. On iPhone and iPad the document already has
+   one, to cancel pinch zoom. Other touch devices have none. */
 (function () {
   // modals is the dialogs already reopened as modals. Reopening one a second
   // time would close it.

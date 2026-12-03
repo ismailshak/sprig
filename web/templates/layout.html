@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{{/* maximum-scale=1 and user-scalable=no turn off pinch zoom in Android
+     Chrome. iOS Safari ignores both. pinch.js cancels the pinch on iPhone and
+     iPad. Lighthouse's viewport audit and axe's meta-viewport rule fail on
+     this tag. */}}
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>{{block "title" .}}sprig{{end}}</title>
 {{/* The order matters. palettes.css defines the colours, tokens.css maps them
      to token names, and app.css uses the tokens. */}}
@@ -36,6 +40,7 @@
 <script src="{{asset "reload.js"}}" defer></script>
 <script src="{{asset "swap.js"}}" defer></script>
 <script src="{{asset "tabs.js"}}" defer></script>
+<script src="{{asset "pinch.js"}}" defer></script>
 {{/* htmx does not swap a 4xx response by default. A 422 is a form re-rendered
      with an error message, so it has to swap.
 
