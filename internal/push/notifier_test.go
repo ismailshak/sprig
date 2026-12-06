@@ -73,6 +73,21 @@ func TestNotifier_SendsToEveryMemberWithActivityNotificationsOnExceptTheOneWhoLo
 	}
 }
 
+func TestNotifier_TheActivitySentLineHoldsTheRecipientsUserIDAndGardenID(t *testing.T) {
+	service := newPushService(t, http.StatusCreated)
+	tx := pgtest.Tx(t, migrateSchema)
+	seedRosewood(t, tx, service)
+	turnActivityOn(t, tx, samMembershipID)
+	notifier := newNotifier(t, tx, service)
+	var buf bytes.Buffer
+	notifier.logger = slog.New(slog.NewJSONHandler(&buf, nil))
+
+	notifier.SendActivity(t.Context(), rosewoodID, ellieID, wateredDoris)
+	notifier.Wait()
+
+	checkLoggedIDs(t, &buf, "activity sent", "sam", samID, rosewoodID)
+}
+
 func TestNotifier_ReachesBothBrowsersAMemberHasSubscribed(t *testing.T) {
 	service := newPushService(t, http.StatusCreated)
 	tx := pgtest.Tx(t, migrateSchema)

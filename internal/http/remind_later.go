@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -133,12 +134,12 @@ func (s *remindLater) digestPassed() bool {
 // words returns the sentence saying when the waiting reminder, or the digest it
 // moved, is sent. at is the reminder's time, or the digest's own hour once a
 // reminder that moved it is removed.
-func (s *remindLater) words(templates *Templates, at time.Time) string {
+func (s *remindLater) words(ctx context.Context, templates *Templates, at time.Time) string {
 	name := remindLaterWords
 	if s.digest != nil {
 		name = digestAtWords
 	}
-	return templates.sentence("today", name, clockWord(at, s.now))
+	return templates.sentence(ctx, "today", name, clockWord(at, s.now))
 }
 
 // sameDate reports whether a and b fall on the same date in b's timezone.
@@ -392,7 +393,7 @@ func (h *today) setReminder(w http.ResponseWriter, r *http.Request) {
 	// The state is built again with the new reminder, because past the digest
 	// hour the digest field is set only while a reminder is waiting.
 	set := g.remindLaterState(&at)
-	h.reminderChanged(w, r, set.link(), set.words(h.templates, at))
+	h.reminderChanged(w, r, set.link(), set.words(r.Context(), h.templates, at))
 }
 
 // removeReminder handles POST /remind-later/remove. It clears the waiting
@@ -445,7 +446,7 @@ func (h *today) removeReminder(w http.ResponseWriter, r *http.Request) {
 	h.wake.call()
 	announce := "Reminder removed."
 	if state.digest != nil {
-		announce = state.words(h.templates, *state.digest)
+		announce = state.words(r.Context(), h.templates, *state.digest)
 	}
 	h.reminderChanged(w, r, g.remindLaterState(nil).link(), announce)
 }

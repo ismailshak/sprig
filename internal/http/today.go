@@ -463,12 +463,12 @@ func swapHead(principal auth.Principal, g gardenDay) todayHead {
 // daySentence is the summary bar as one sentence, for the announcement a swap
 // makes: "3 tasks due today, 1 of them overdue." It renders the bar's own
 // templates, so the bar and the sentence hold the same words.
-func (h *today) daySentence(head todayHead) string {
+func (h *today) daySentence(ctx context.Context, head todayHead) string {
 	switch {
 	case head.Summary != nil:
-		return strconv.Itoa(head.Summary.Outstanding) + " " + h.templates.sentence("today", "day-due-words", head.Summary)
+		return strconv.Itoa(head.Summary.Outstanding) + " " + h.templates.sentence(ctx, "today", "day-due-words", head.Summary)
 	case head.Clear:
-		return h.templates.sentence("today", "day-clear-words", nil)
+		return h.templates.sentence(ctx, "today", "day-clear-words", nil)
 	case head.Empty != nil:
 		return head.Empty.Title + "."
 	}
@@ -478,8 +478,8 @@ func (h *today) daySentence(head todayHead) string {
 // loggedAnnouncement is the sentence the live region gets after care is logged
 // from Today: what was logged, what is left, and where Undo is. The row's Undo
 // goes when the undo window closes, so the sentence also points at Activity.
-func (h *today) loggedAnnouncement(principal auth.Principal, plant store.Plant, careType store.CareType, event store.CareEvent, head todayHead) string {
-	return whoDidSentence(principal, plant, careType, event) + " " + h.daySentence(head) + " Undo from the row now, or from Activity later."
+func (h *today) loggedAnnouncement(ctx context.Context, principal auth.Principal, plant store.Plant, careType store.CareType, event store.CareEvent, head todayHead) string {
+	return whoDidSentence(principal, plant, careType, event) + " " + h.daySentence(ctx, head) + " Undo from the row now, or from Activity later."
 }
 
 // whoDidSentence returns the sentence saying what was logged, such as "You

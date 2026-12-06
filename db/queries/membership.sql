@@ -155,7 +155,7 @@ RETURNING *;
 -- that owner. There is no @garden_id because the job runs across every garden.
 -- name: ListSittingDeadlines :many
 SELECT sitting.id AS sitting_id, sitting.expires_at::timestamptz AS ends_at,
-    sitter.display_name AS sitter_name, garden.name AS garden_name,
+    sitter.display_name AS sitter_name, garden.id AS garden_id, garden.name AS garden_name,
     recipient.id AS membership_id, recipient.user_id, app_user.handle,
     (recipient.id = sitting.id)::boolean AS is_sitter,
     coalesce(owner.display_name, '')::text AS owner_name,

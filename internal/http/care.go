@@ -755,7 +755,7 @@ func (h *today) log(w http.ResponseWriter, r *http.Request) {
 		Feed: swapFeed(principal, after),
 	}
 	swap.Row.OOB = oob
-	v := view{page: "today", fragment: "care-logged", announce: h.loggedAnnouncement(principal, plant, care.CareType, logged, swap.Head)}
+	v := view{page: "today", fragment: "care-logged", announce: h.loggedAnnouncement(r.Context(), principal, plant, care.CareType, logged, swap.Head)}
 	h.templates.render(w, r, v, swap)
 }
 
@@ -934,7 +934,7 @@ func (h *today) undo(w http.ResponseWriter, r *http.Request) {
 	}
 	row := newCareRow(line, g.now)
 	swap := careSwap{Row: row, Head: swapHead(principal, g), Feed: swapFeed(principal, g)}
-	v := view{page: "today", fragment: "care-undone", announce: "Undone. " + h.daySentence(swap.Head)}
+	v := view{page: "today", fragment: "care-undone", announce: "Undone. " + h.daySentence(r.Context(), swap.Head)}
 	h.templates.render(w, r, v, swap)
 }
 

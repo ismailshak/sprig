@@ -73,16 +73,19 @@ func (p *Notifier) Wait() {
 // start makes n's paths absolute and runs send in a goroutine counted by
 // Wait. send runs inside a span named name, started as a child of the span on
 // ctx so the send is in the request's trace.
+//
+// Every line the send logs uses a logger method that takes no context. ctx
+// holds the user_id of the account whose request started the send. A line
+// logged with ctx would hold two user_id keys: the sender's, added by the
+// server's log handler, and the recipient's.
 func (p *Notifier) start(ctx context.Context, name string, n Notification, send func(context.Context, Notification)) {
 	n.URL = p.absolute(n.URL)
 	n.Icon = p.absolute(n.Icon)
-	p.sends.Add(1)
-	go func() {
-		defer p.sends.Done()
+	p.sends.Go(func() {
 		ctx, span := p.sender.tracer.Start(context.WithoutCancel(ctx), name)
 		defer span.End()
 		send(ctx, n)
-	}()
+	})
 }
 
 func (p *Notifier) absolute(path string) string {
@@ -129,12 +132,12 @@ func (p *Notifier) sendActivity(ctx context.Context, gardenID, actor uuid.UUID, 
 			subscriptions = append(subscriptions, rows[i].PushSubscription)
 			i++
 		}
-		sent, err := deliver(ctx, p.logger, p.queries, p.sender, member.Handle, subscriptions, n, now)
+		sent, err := deliver(ctx, p.logger, p.queries, p.sender, member.PushSubscription.UserID, member.Handle, subscriptions, n, now)
 		if err != nil {
-			p.logger.Error("activity not sent", "user", member.Handle, "garden", member.GardenName, "err", err)
+			p.logger.Error("activity not sent", "user", member.Handle, "user_id", member.PushSubscription.UserID, "garden", member.GardenName, "garden_id", gardenID, "err", err)
 			continue
 		}
-		p.logger.Info("activity sent", "user", member.Handle, "garden", member.GardenName, "browsers", sent)
+		p.logger.Info("activity sent", "user", member.Handle, "user_id", member.PushSubscription.UserID, "garden", member.GardenName, "garden_id", gardenID, "browsers", sent)
 	}
 }
 
@@ -142,13 +145,13 @@ func (p *Notifier) sendToUser(ctx context.Context, user store.AppUser, n Notific
 	now := p.now()
 	subscriptions, err := p.queries.ListPushSubscriptions(ctx, user.ID)
 	if err != nil {
-		p.logger.Error("notification not sent", "user", user.Handle, "title", n.Title, "err", err)
+		p.logger.Error("notification not sent", "user", user.Handle, "user_id", user.ID, "title", n.Title, "err", err)
 		return
 	}
-	sent, err := deliver(ctx, p.logger, p.queries, p.sender, user.Handle, subscriptions, n, now)
+	sent, err := deliver(ctx, p.logger, p.queries, p.sender, user.ID, user.Handle, subscriptions, n, now)
 	if err != nil {
-		p.logger.Error("notification not sent", "user", user.Handle, "title", n.Title, "err", err)
+		p.logger.Error("notification not sent", "user", user.Handle, "user_id", user.ID, "title", n.Title, "err", err)
 		return
 	}
-	p.logger.Info("notification sent", "user", user.Handle, "title", n.Title, "browsers", sent)
+	p.logger.Info("notification sent", "user", user.Handle, "user_id", user.ID, "title", n.Title, "browsers", sent)
 }
