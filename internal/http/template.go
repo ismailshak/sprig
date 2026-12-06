@@ -2,6 +2,7 @@ package http
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -183,7 +184,7 @@ func (t *Templates) set(page string) (*template.Template, error) {
 // page and the announcement render the same template, so their words cannot
 // drift apart. A template that will not execute is a mistake in the code
 // rather than in the request, so it is logged here and the swap says nothing.
-func (t *Templates) sentence(page, name string, data any) string {
+func (t *Templates) sentence(ctx context.Context, page, name string, data any) string {
 	set, err := t.set(page)
 	if err == nil {
 		var buf bytes.Buffer
@@ -191,7 +192,7 @@ func (t *Templates) sentence(page, name string, data any) string {
 			return buf.String()
 		}
 	}
-	t.logger.Error("render an announcement", slog.String("template", name), slog.Any("error", err))
+	t.logger.ErrorContext(ctx, "render an announcement", slog.String("template", name), slog.Any("error", err))
 	return ""
 }
 

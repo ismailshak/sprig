@@ -112,7 +112,7 @@ func (d *Deadlines) sendDue(ctx context.Context) (time.Time, error) {
 	}
 	for _, row := range tokens {
 		token := row.APIToken
-		to := recipient{membershipID: row.MembershipID, userID: row.UserID, handle: row.Handle, garden: row.GardenName}
+		to := recipient{membershipID: row.MembershipID, gardenID: token.GardenID, userID: row.UserID, handle: row.Handle, garden: row.GardenName}
 		warnAt := token.ExpiresAt.Add(-warnBefore)
 		// A token made with a week or less to live gets no warning, because it
 		// would arrive the moment the token was made. A warning missed while
@@ -124,10 +124,10 @@ func (d *Deadlines) sendDue(ctx context.Context) (time.Time, error) {
 			case warnAt.After(now):
 				soonest(warnAt)
 			case now.Before(token.ExpiresAt):
-				loc := locationOf(d.logger, row.Handle, row.Timezone)
+				loc := locationOf(d.logger, row.UserID, row.Handle, row.Timezone)
 				n := tokenExpiringNotification(GardenNamed(row.GardenName, row.OwnerName, row.RecipientOwns), token, loc, d.tokensURL)
 				err := d.send(ctx, to, tokenExpiringKind, token.ID.String(), n, now)
-				if err != nil && failed(err, "token expiring not sent", "user", row.Handle, "garden", row.GardenName, "token", token.Prefix) {
+				if err != nil && failed(err, "token expiring not sent", to.logArgs("token", token.Prefix)...) {
 					return time.Time{}, err
 				}
 			}
@@ -138,7 +138,7 @@ func (d *Deadlines) sendDue(ctx context.Context) (time.Time, error) {
 		}
 		n := tokenExpiredNotification(GardenNamed(row.GardenName, row.OwnerName, row.RecipientOwns), token, d.tokensURL)
 		err := d.send(ctx, to, tokenExpiredKind, token.ID.String(), n, now)
-		if err != nil && failed(err, "token expired not sent", "user", row.Handle, "garden", row.GardenName, "token", token.Prefix) {
+		if err != nil && failed(err, "token expired not sent", to.logArgs("token", token.Prefix)...) {
 			return time.Time{}, err
 		}
 	}
@@ -152,10 +152,10 @@ func (d *Deadlines) sendDue(ctx context.Context) (time.Time, error) {
 			soonest(row.EndsAt)
 			continue
 		}
-		to := recipient{membershipID: row.MembershipID, userID: row.UserID, handle: row.Handle, garden: row.GardenName}
+		to := recipient{membershipID: row.MembershipID, gardenID: row.GardenID, userID: row.UserID, handle: row.Handle, garden: row.GardenName}
 		n := sittingEndedNotification(row, d.peopleURL)
 		err := d.send(ctx, to, sittingEndedKind, sittingKey(row.SittingID, row.EndsAt), n, now)
-		if err != nil && failed(err, "sitting ended not sent", "user", row.Handle, "garden", row.GardenName, "sitter", row.SitterName) {
+		if err != nil && failed(err, "sitting ended not sent", to.logArgs("sitter", row.SitterName)...) {
 			return time.Time{}, err
 		}
 	}
@@ -169,15 +169,21 @@ func sittingKey(membershipID uuid.UUID, endsAt time.Time) string {
 	return membershipID.String() + " " + endsAt.UTC().Format(time.RFC3339)
 }
 
-// recipient is the member one notification goes to. handle and garden appear
-// in the log line. gardenID is set only for a digest or a reminder. Both list
-// what is due in that garden.
+// recipient is the member one notification goes to. garden is the garden's
+// name.
 type recipient struct {
 	membershipID uuid.UUID
 	gardenID     uuid.UUID
 	userID       uuid.UUID
 	handle       string
 	garden       string
+}
+
+// logArgs returns r's handle, user id, garden name and garden id as slog
+// arguments, followed by args. user_id and garden_id are the keys request log
+// lines use, so one filter finds an account's requests and its notifications.
+func (r recipient) logArgs(args ...any) []any {
+	return append([]any{"user", r.handle, "user_id", r.userID, "garden", r.garden, "garden_id", r.gardenID}, args...)
 }
 
 // send claims the recipient's ledger row for kind and key and sends n to each
@@ -204,11 +210,11 @@ func (d *Deadlines) send(ctx context.Context, to recipient, kind, key string, n 
 		if err != nil {
 			return fmt.Errorf("listing the browsers: %w", err)
 		}
-		sent, err := deliver(ctx, d.logger, q, d.sender, to.handle, subscriptions, n, now)
+		sent, err := deliver(ctx, d.logger, q, d.sender, to.userID, to.handle, subscriptions, n, now)
 		if err != nil {
 			return err
 		}
-		d.logger.Info("deadline notification sent", "kind", kind, "user", to.handle, "garden", to.garden, "key", key, "browsers", sent)
+		d.logger.Info("deadline notification sent", to.logArgs("kind", kind, "key", key, "browsers", sent)...)
 		return nil
 	})
 }

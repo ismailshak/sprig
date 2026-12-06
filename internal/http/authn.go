@@ -83,6 +83,7 @@ func Authenticate(logger *slog.Logger, templates *Templates, sessions *auth.Sess
 			if principal.SessionTouched {
 				http.SetCookie(w, sessions.Cookie(token))
 			}
+			setPrincipalIDs(r.Context(), principal)
 			ctx := context.WithValue(r.Context(), principalKey, principal)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
@@ -119,6 +120,7 @@ func requireToken(logger *slog.Logger, templates *Templates, tokens Resolver, h 
 			templates.serverError(logger, w, r, "resolve the token", err)
 			return
 		}
+		setPrincipalIDs(r.Context(), principal)
 		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey, principal)))
 	})
 }

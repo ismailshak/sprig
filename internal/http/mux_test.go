@@ -8,6 +8,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"uuid"
+
+	"github.com/ismailshak/sprig/internal/pgtest"
+	"github.com/ismailshak/sprig/internal/store"
 )
 
 func TestNew_HealthzOK(t *testing.T) {
@@ -166,4 +170,143 @@ func TestNew_SetUpYourGardenRedirectsASignedInBrowserToTheSignedInForm(t *testin
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != setupSignedInPath {
 		t.Errorf("got %d to %q, want %d to %s", rec.Code, rec.Header().Get("Location"), http.StatusSeeOther, setupSignedInPath)
 	}
+}
+
+// loggedRequest returns every line logged while New(deps) serves r.
+func loggedRequest(t *testing.T, deps Dependencies, r *http.Request) []map[string]any {
+	t.Helper()
+
+	var buf bytes.Buffer
+	deps.Logger = slog.New(NewContextHandler(slog.NewJSONHandler(&buf, nil)))
+	New(deps).ServeHTTP(httptest.NewRecorder(), r)
+	return logLines(t, &buf)
+}
+
+// logLines decodes each line a JSON slog handler wrote to buf.
+func logLines(t *testing.T, buf *bytes.Buffer) []map[string]any {
+	t.Helper()
+
+	var lines []map[string]any
+	for line := range strings.Lines(strings.TrimSpace(buf.String())) {
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("log line %q is not JSON: %v", line, err)
+		}
+		lines = append(lines, entry)
+	}
+	return lines
+}
+
+// lineWithMessage returns the first of lines whose msg is message.
+func lineWithMessage(t *testing.T, lines []map[string]any, message string) map[string]any {
+	t.Helper()
+
+	for _, line := range lines {
+		if line["msg"] == message {
+			return line
+		}
+	}
+	t.Fatalf("no line has msg %q: %v", message, lines)
+	return nil
+}
+
+// checkIDs fails the test unless line holds exactly the ids in want, keyed
+// user_id, garden_id and api_token_id.
+func checkIDs(t *testing.T, line map[string]any, want map[string]string) {
+	t.Helper()
+
+	for _, key := range []string{"user_id", "garden_id", "api_token_id"} {
+		got, logged := line[key]
+		wanted, ok := want[key]
+		switch {
+		case ok && got != wanted:
+			t.Errorf("%s = %v, want %s", key, got, wanted)
+		case !ok && logged:
+			t.Errorf("%s = %v, want it absent", key, got)
+		}
+	}
+}
+
+func TestNew_ARequestWithASessionInAGardenLogsTheUserAndGardenIDs(t *testing.T) {
+	principal := sitterPrincipal()
+	deps := testDependencies(t)
+	deps.Resolver = acceptEveryToken(principal)
+	deps.Queries = routeQueries(t)
+
+	lines := loggedRequest(t, deps, signedIn(httptest.NewRequestWithContext(t.Context(), http.MethodGet, todayPath, nil)))
+
+	line := lineWithMessage(t, lines, "request")
+	if line["status"] != float64(http.StatusOK) {
+		t.Fatalf("status = %v, want %d", line["status"], http.StatusOK)
+	}
+	checkIDs(t, line, map[string]string{"user_id": principal.User.ID.String(), "garden_id": principal.Garden.ID.String()})
+}
+
+func TestNew_ARequestWithASessionInNoGardenLogsTheUserIDAndNoGardenID(t *testing.T) {
+	principal := noGardenPrincipal()
+	deps := testDependencies(t)
+	deps.Resolver = acceptEveryToken(principal)
+
+	lines := loggedRequest(t, deps, signedIn(httptest.NewRequestWithContext(t.Context(), http.MethodGet, todayPath, nil)))
+
+	checkIDs(t, lineWithMessage(t, lines, "request"), map[string]string{"user_id": principal.User.ID.String()})
+}
+
+// The token's CreatedBy is set, to check it is not logged as user_id.
+func TestNew_ARequestWithAnAPITokenLogsTheGardenAndTokenIDsAndNoUserID(t *testing.T) {
+	principal := tokenPrincipal()
+	principal.APIToken.ID = uuid.MustParse("00000000-0000-7000-8000-0000000000a1")
+	deps := testDependencies(t)
+	deps.Tokens = acceptEveryToken(principal)
+	deps.Queries = routeQueries(t)
+
+	lines := loggedRequest(t, deps, withToken(httptest.NewRequestWithContext(t.Context(), http.MethodGet, choresPath, nil)))
+
+	line := lineWithMessage(t, lines, "request")
+	if line["status"] != float64(http.StatusOK) {
+		t.Fatalf("status = %v, want %d", line["status"], http.StatusOK)
+	}
+	checkIDs(t, line, map[string]string{"garden_id": principal.Garden.ID.String(), "api_token_id": principal.APIToken.ID.String()})
+}
+
+// The setup page resolves the session cookie to redirect a signed-in browser.
+// Its log line still holds no ids, because the route is public.
+func TestNew_ARequestToAPublicRouteLogsNoUserGardenOrTokenID(t *testing.T) {
+	deps := testDependencies(t)
+	deps.Resolver = acceptEveryToken(sitterPrincipal())
+	deps.SignupEnabled = true
+
+	lines := loggedRequest(t, deps, signedIn(httptest.NewRequestWithContext(t.Context(), http.MethodGet, setupPath, nil)))
+
+	line := lineWithMessage(t, lines, "request")
+	if line["status"] != float64(http.StatusSeeOther) {
+		t.Fatalf("status = %v, want %d", line["status"], http.StatusSeeOther)
+	}
+	checkIDs(t, line, nil)
+}
+
+// The queries run on a rolled-back transaction, so the first query Today runs
+// fails.
+func TestNew_AHandlerErrorDuringASessionInAGardenLogsTheUserAndGardenIDs(t *testing.T) {
+	tx := pgtest.Tx(t, migrateSchema)
+	if err := tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	principal := sitterPrincipal()
+	deps := testDependencies(t)
+	deps.Resolver = acceptEveryToken(principal)
+	deps.Queries = store.New(tx)
+
+	lines := loggedRequest(t, deps, signedIn(httptest.NewRequestWithContext(t.Context(), http.MethodGet, todayPath, nil)))
+
+	var errors []map[string]any
+	for _, line := range lines {
+		if line["level"] == slog.LevelError.String() {
+			errors = append(errors, line)
+		}
+	}
+	if len(errors) != 1 {
+		t.Fatalf("got %d error lines, want 1: %v", len(errors), lines)
+	}
+	checkIDs(t, errors[0], map[string]string{"user_id": principal.User.ID.String(), "garden_id": principal.Garden.ID.String()})
 }

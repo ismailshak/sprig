@@ -1,6 +1,7 @@
 package push
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -124,6 +125,22 @@ func TestDeadlines_ATokenAWeekFromExpiryNotifiesOnlyItsCreator(t *testing.T) {
 	if !next.Equal(expires) {
 		t.Errorf("the next look is %s, want the expiry at %s", next.UTC(), expires)
 	}
+}
+
+func TestDeadlines_TheTokenExpiringLineHoldsTheUserIDAndTheTokensGardenID(t *testing.T) {
+	tx := pgtest.Tx(t, migrateSchema)
+	service := newPushService(t, http.StatusCreated)
+	seedRosewood(t, tx, service)
+	giveToken(t, tx, rosewoodID, kitchenTokenID, noon.AddDate(0, 0, -23), noon.AddDate(0, 0, 7), nil)
+	deadlines := newDeadlines(t, tx, service, fixed(noon))
+	var buf bytes.Buffer
+	deadlines.logger = slog.New(slog.NewJSONHandler(&buf, nil))
+
+	if _, err := deadlines.sendDue(t.Context()); err != nil {
+		t.Fatalf("sendDue: %v", err)
+	}
+
+	checkLoggedIDs(t, &buf, "deadline notification sent", "ellie", ellieID, rosewoodID)
 }
 
 func TestDeadlines_ATokenMadeWithAWeekOrLessToLiveGetsNoWarning(t *testing.T) {
@@ -349,6 +366,22 @@ func TestDeadlines_ASittingEndedIsSentToTheSitterAndToWhoeverInvitedThemOnce(t *
 	if !next.IsZero() {
 		t.Errorf("the next look is %s, want none", next.UTC())
 	}
+}
+
+func TestDeadlines_TheSittingEndedLineHoldsTheUserIDAndTheSittingsGardenID(t *testing.T) {
+	tx := pgtest.Tx(t, migrateSchema)
+	service := newPushService(t, http.StatusCreated)
+	seedRosewood(t, tx, service)
+	endSitting(t, tx, noon.Add(-time.Hour))
+	deadlines := newDeadlines(t, tx, service, fixed(noon))
+	var buf bytes.Buffer
+	deadlines.logger = slog.New(slog.NewJSONHandler(&buf, nil))
+
+	if _, err := deadlines.sendDue(t.Context()); err != nil {
+		t.Fatalf("sendDue: %v", err)
+	}
+
+	checkLoggedIDs(t, &buf, "deadline notification sent", "sam", samID, rosewoodID)
 }
 
 func TestDeadlines_ASittingRenewedBeforeItsEndDateMovesTheNextLookAndSendsNothing(t *testing.T) {

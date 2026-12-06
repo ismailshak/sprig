@@ -445,7 +445,7 @@ func (q *Queries) ListMembershipsWithGardensForUser(ctx context.Context, userID 
 
 const listSittingDeadlines = `-- name: ListSittingDeadlines :many
 SELECT sitting.id AS sitting_id, sitting.expires_at::timestamptz AS ends_at,
-    sitter.display_name AS sitter_name, garden.name AS garden_name,
+    sitter.display_name AS sitter_name, garden.id AS garden_id, garden.name AS garden_name,
     recipient.id AS membership_id, recipient.user_id, app_user.handle,
     (recipient.id = sitting.id)::boolean AS is_sitter,
     coalesce(owner.display_name, '')::text AS owner_name,
@@ -474,6 +474,7 @@ type ListSittingDeadlinesRow struct {
 	SittingID     uuid.UUID
 	EndsAt        time.Time
 	SitterName    string
+	GardenID      uuid.UUID
 	GardenName    string
 	MembershipID  uuid.UUID
 	UserID        uuid.UUID
@@ -503,6 +504,7 @@ func (q *Queries) ListSittingDeadlines(ctx context.Context, now time.Time, since
 			&i.SittingID,
 			&i.EndsAt,
 			&i.SitterName,
+			&i.GardenID,
 			&i.GardenName,
 			&i.MembershipID,
 			&i.UserID,

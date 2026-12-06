@@ -1,9 +1,15 @@
 package http
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/ismailshak/sprig/internal/pgtest"
 	"github.com/ismailshak/sprig/internal/photo"
 	"github.com/ismailshak/sprig/internal/push"
 	"github.com/ismailshak/sprig/internal/store"
@@ -73,4 +79,26 @@ func TestStorageNotification_IsSentAndClearedAfterTheClientClosesTheConnection(t
 	if len(*got) != 2 {
 		t.Errorf("notified %+v, want Ellie a second time after the garden was emptied and filled again", *got)
 	}
+}
+
+// The queries run on a rolled-back transaction, so reading the garden's photo
+// usage fails.
+func TestStorageNotification_AnErrorDuringASignedInRequestLogsTheUserAndGardenIDs(t *testing.T) {
+	tx := pgtest.Tx(t, migrateSchema)
+	if err := tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	principal := sitterPrincipal()
+	var buf bytes.Buffer
+	logger := slog.New(NewContextHandler(slog.NewJSONHandler(&buf, nil)))
+	h := &plants{logger: logger, queries: store.New(tx), photos: testPhotos(t), now: time.Now}
+	upload := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		h.notifyStorage(r.Context(), principal, store.Plant{})
+	})
+	handler := RequestID(Authenticate(logger, testTemplates(), testSessions(), acceptEveryToken(principal), nil)(upload))
+
+	handler.ServeHTTP(httptest.NewRecorder(), signedIn(httptest.NewRequestWithContext(t.Context(), http.MethodPost, photosPath(bigFellaID), nil)))
+
+	line := lineWithMessage(t, logLines(t, &buf), "storage not checked")
+	checkIDs(t, line, map[string]string{"user_id": principal.User.ID.String(), "garden_id": principal.Garden.ID.String()})
 }

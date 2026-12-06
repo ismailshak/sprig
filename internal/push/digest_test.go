@@ -1,6 +1,7 @@
 package push
 
 import (
+	"bytes"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -259,6 +260,21 @@ func TestSendDue_SendsEachMemberOneDigestAtTheirHourInTheirTimezone(t *testing.T
 	if want := noon.AddDate(0, 0, 1); !next.Equal(want) {
 		t.Errorf("the next send is %s, want %s", next.UTC(), want)
 	}
+}
+
+func TestSendDue_TheDigestSentLineHoldsTheUserIDAndGardenID(t *testing.T) {
+	tx := pgtest.Tx(t, migrateSchema)
+	service := newPushService(t, http.StatusCreated)
+	seedRosewood(t, tx, service)
+	digest := newDigest(t, tx, service, fixed(noon.Add(30*time.Second)))
+	var buf bytes.Buffer
+	digest.logger = slog.New(slog.NewJSONHandler(&buf, nil))
+
+	if _, err := digest.sendDue(t.Context()); err != nil {
+		t.Fatalf("sendDue: %v", err)
+	}
+
+	checkLoggedIDs(t, &buf, "digest sent", "ellie", ellieID, rosewoodID)
 }
 
 func TestSendDue_LookingAgainTheSameDaySendsNothingMore(t *testing.T) {

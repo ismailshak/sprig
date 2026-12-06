@@ -111,16 +111,16 @@ func (d *Digest) sendDue(ctx context.Context) (time.Time, error) {
 		to := recipient{membershipID: member.MembershipID, gardenID: member.GardenID, userID: member.UserID, handle: member.Handle, garden: member.GardenName}
 		at := member.RemindAgainAt
 		if at.After(now) {
-			d.logger.Debug("reminder not due", "user", to.handle, "garden", to.garden, "at", at)
+			d.logger.Debug("reminder not due", to.logArgs("at", at)...)
 			soonest(at)
 			continue
 		}
-		loc := locationOf(d.logger, member.Handle, member.Timezone)
+		loc := locationOf(d.logger, member.UserID, member.Handle, member.Timezone)
 		if err := d.sendReminder(ctx, to, loc, at, member.DigestOn, now); err != nil {
 			if ctx.Err() != nil {
 				return time.Time{}, err
 			}
-			d.logger.Error("reminder not sent", "user", to.handle, "garden", to.garden, "at", at.UTC().Format(reminderKey), "err", err)
+			d.logger.Error("reminder not sent", to.logArgs("at", at.UTC().Format(reminderKey), "err", err)...)
 			soonest(now.Add(retryAfter))
 		}
 	}
@@ -131,22 +131,22 @@ func (d *Digest) sendDue(ctx context.Context) (time.Time, error) {
 	}
 	for _, member := range members {
 		to := recipient{membershipID: member.MembershipID, gardenID: member.GardenID, userID: member.UserID, handle: member.Handle, garden: member.GardenName}
-		loc := locationOf(d.logger, member.Handle, member.Timezone)
+		loc := locationOf(d.logger, member.UserID, member.Handle, member.Timezone)
 		at, key, skipped := nextDigest(int(member.DigestHour), loc, member.SentThrough, now)
 		snoozed := snoozedDate(member.RemindAgainAt, loc, now)
 		if !skipped.IsZero() && DigestKey(skipped.In(loc)) != snoozed && !d.skipped[member.MembershipID].Equal(skipped) {
 			d.skipped[member.MembershipID] = skipped
-			d.logger.Warn("digest skipped", "user", to.handle, "garden", to.garden,
-				"date", skipped.In(loc).Format(dateKey), "late", now.Sub(skipped).Truncate(time.Second))
+			d.logger.Warn("digest skipped", to.logArgs(
+				"date", skipped.In(loc).Format(dateKey), "late", now.Sub(skipped).Truncate(time.Second))...)
 		}
 		// A reminder waiting on the same date sends this digest. The loop over
 		// reminders has already passed its time to soonest.
 		if key == snoozed {
-			d.logger.Debug("digest snoozed", "user", to.handle, "garden", to.garden, "date", key, "until", *member.RemindAgainAt)
+			d.logger.Debug("digest snoozed", to.logArgs("date", key, "until", *member.RemindAgainAt)...)
 			continue
 		}
 		if at.After(now) {
-			d.logger.Debug("digest not due", "user", to.handle, "garden", to.garden, "at", at)
+			d.logger.Debug("digest not due", to.logArgs("at", at)...)
 			soonest(at)
 			continue
 		}
@@ -154,7 +154,7 @@ func (d *Digest) sendDue(ctx context.Context) (time.Time, error) {
 			if ctx.Err() != nil {
 				return time.Time{}, err
 			}
-			d.logger.Error("digest not sent", "user", to.handle, "garden", to.garden, "date", key, "err", err)
+			d.logger.Error("digest not sent", to.logArgs("date", key, "err", err)...)
 			soonest(now.Add(retryAfter))
 			continue
 		}
@@ -181,7 +181,7 @@ func snoozedDate(reminder *time.Time, loc *time.Location, now time.Time) string 
 // hour.
 func (d *Digest) SendToday(ctx context.Context, membership store.Membership, user store.AppUser, garden store.Garden) error {
 	now := d.now()
-	loc := locationOf(d.logger, user.Handle, user.Timezone)
+	loc := locationOf(d.logger, user.ID, user.Handle, user.Timezone)
 	to := recipient{membershipID: membership.ID, gardenID: garden.ID, userID: user.ID, handle: user.Handle, garden: garden.Name}
 	return d.send(ctx, to, loc, DigestKey(now.In(loc)), now)
 }
@@ -204,7 +204,7 @@ func (d *Digest) send(ctx context.Context, to recipient, loc *time.Location, key
 			return fmt.Errorf("claiming the send: %w", err)
 		}
 		if claimed == 0 {
-			d.logger.Debug("digest already sent", "user", to.handle, "garden", to.garden, "date", key)
+			d.logger.Debug("digest already sent", to.logArgs("date", key)...)
 			return nil
 		}
 
@@ -215,7 +215,7 @@ func (d *Digest) send(ctx context.Context, to recipient, loc *time.Location, key
 		// The ledger row stays written on a day with nothing due, so the job
 		// does not look at that day again.
 		if items == 0 {
-			d.logger.Info("digest empty", "user", to.handle, "garden", to.garden, "date", key)
+			d.logger.Info("digest empty", to.logArgs("date", key)...)
 			return nil
 		}
 
@@ -223,7 +223,7 @@ func (d *Digest) send(ctx context.Context, to recipient, loc *time.Location, key
 		if err != nil {
 			return err
 		}
-		d.logger.Info("digest sent", "user", to.handle, "garden", to.garden, "date", key, "items", items, "browsers", sent)
+		d.logger.Info("digest sent", to.logArgs("date", key, "items", items, "browsers", sent)...)
 		return nil
 	})
 }
@@ -275,11 +275,11 @@ func (d *Digest) sendReminder(ctx context.Context, to recipient, loc *time.Locat
 			}
 		}
 		if !claimed {
-			d.logger.Debug("reminder already sent", "user", to.handle, "garden", to.garden, "kind", kind, "key", key)
+			d.logger.Debug("reminder already sent", to.logArgs("kind", kind, "key", key)...)
 			return nil
 		}
 		if late {
-			d.logger.Warn("reminder skipped", "user", to.handle, "garden", to.garden, "kind", kind, "key", key, "late", now.Sub(at).Truncate(time.Second))
+			d.logger.Warn("reminder skipped", to.logArgs("kind", kind, "key", key, "late", now.Sub(at).Truncate(time.Second))...)
 			return nil
 		}
 
@@ -288,7 +288,7 @@ func (d *Digest) sendReminder(ctx context.Context, to recipient, loc *time.Locat
 			return err
 		}
 		if items == 0 {
-			d.logger.Info("reminder empty", "user", to.handle, "garden", to.garden, "kind", kind, "key", key)
+			d.logger.Info("reminder empty", to.logArgs("kind", kind, "key", key)...)
 			return nil
 		}
 
@@ -296,7 +296,7 @@ func (d *Digest) sendReminder(ctx context.Context, to recipient, loc *time.Locat
 		if err != nil {
 			return err
 		}
-		d.logger.Info("reminder sent", "user", to.handle, "garden", to.garden, "kind", kind, "key", key, "items", items, "browsers", sent)
+		d.logger.Info("reminder sent", to.logArgs("kind", kind, "key", key, "items", items, "browsers", sent)...)
 		return nil
 	})
 }
@@ -326,7 +326,7 @@ func (d *Digest) deliver(ctx context.Context, q *store.Queries, to recipient, no
 	if err != nil {
 		return 0, fmt.Errorf("listing the browsers: %w", err)
 	}
-	return deliver(ctx, d.logger, q, d.sender, to.handle, subscriptions, notification, now)
+	return deliver(ctx, d.logger, q, d.sender, to.userID, to.handle, subscriptions, notification, now)
 }
 
 // digestOf builds the notification for a garden: every care overdue or due

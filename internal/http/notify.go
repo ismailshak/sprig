@@ -62,7 +62,7 @@ func (h *plants) notifyStorage(ctx context.Context, principal auth.Principal, pl
 	ctx = context.WithoutCancel(ctx)
 	usage, err := h.photos.Usage(ctx, h.queries, principal.Garden.ID)
 	if err != nil {
-		h.logger.Error("storage not checked", "garden", principal.Garden.Name, "err", err)
+		h.logger.ErrorContext(ctx, "storage not checked", "garden", principal.Garden.Name, "err", err)
 		return
 	}
 	if !nearlyFullReached(usage) {
@@ -74,12 +74,12 @@ func (h *plants) notifyStorage(ctx context.Context, principal auth.Principal, pl
 		Now:        h.now(),
 	})
 	if err != nil {
-		h.logger.Error("storage notification not sent", "garden", principal.Garden.Name, "err", err)
+		h.logger.ErrorContext(ctx, "storage notification not sent", "garden", principal.Garden.Name, "err", err)
 		return
 	}
 	gardenNamed, err := gardenNamer(ctx, h.queries, principal.Garden)
 	if err != nil {
-		h.logger.Error("storage notification not sent", "garden", principal.Garden.Name, "err", err)
+		h.logger.ErrorContext(ctx, "storage notification not sent", "garden", principal.Garden.Name, "err", err)
 		return
 	}
 	for _, member := range members {
@@ -89,7 +89,7 @@ func (h *plants) notifyStorage(ctx context.Context, principal auth.Principal, pl
 			SendKey:      storageKey(usage),
 		})
 		if err != nil {
-			h.logger.Error("storage notification not sent", "garden", principal.Garden.Name, "user", member.AppUser.Handle, "err", err)
+			h.logger.ErrorContext(ctx, "storage notification not sent", "garden", principal.Garden.Name, "recipient", member.AppUser.Handle, "err", err)
 			return
 		}
 		if claimed == 0 {
@@ -111,7 +111,7 @@ func (h *plants) clearStorageNotification(ctx context.Context, principal auth.Pr
 	ctx = context.WithoutCancel(ctx)
 	usage, err := h.photos.Usage(ctx, h.queries, principal.Garden.ID)
 	if err != nil {
-		h.logger.Error("storage not checked", "garden", principal.Garden.Name, "err", err)
+		h.logger.ErrorContext(ctx, "storage not checked", "garden", principal.Garden.Name, "err", err)
 		return
 	}
 	if nearlyFullReached(usage) {
@@ -123,6 +123,6 @@ func (h *plants) clearStorageNotification(ctx context.Context, principal auth.Pr
 		SendKey:  storageKey(usage),
 	})
 	if err != nil {
-		h.logger.Error("storage notification not cleared", "garden", principal.Garden.Name, "err", err)
+		h.logger.ErrorContext(ctx, "storage notification not cleared", "garden", principal.Garden.Name, "err", err)
 	}
 }
