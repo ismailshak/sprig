@@ -81,13 +81,11 @@ func (p *Notifier) Wait() {
 func (p *Notifier) start(ctx context.Context, name string, n Notification, send func(context.Context, Notification)) {
 	n.URL = p.absolute(n.URL)
 	n.Icon = p.absolute(n.Icon)
-	p.sends.Add(1)
-	go func() {
-		defer p.sends.Done()
+	p.sends.Go(func() {
 		ctx, span := p.sender.tracer.Start(context.WithoutCancel(ctx), name)
 		defer span.End()
 		send(ctx, n)
-	}()
+	})
 }
 
 func (p *Notifier) absolute(path string) string {
