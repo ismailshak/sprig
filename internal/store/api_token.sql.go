@@ -137,7 +137,7 @@ func (q *Queries) ListAPITokens(ctx context.Context, gardenID uuid.UUID, userID 
 
 const listTokenDeadlines = `-- name: ListTokenDeadlines :many
 SELECT api_token.id, api_token.garden_id, api_token.name, api_token.token_hash, api_token.prefix, api_token.created_by, api_token.created_at, api_token.expires_at, api_token.last_used_at, api_token.revoked_at, membership.id AS membership_id, membership.user_id,
-    app_user.handle, app_user.timezone, garden.name AS garden_name,
+    app_user.timezone, garden.name AS garden_name,
     coalesce(owner.display_name, '')::text AS owner_name,
     coalesce(owner.id = membership.user_id, false)::boolean AS recipient_owns
 FROM api_token
@@ -170,7 +170,6 @@ type ListTokenDeadlinesRow struct {
 	APIToken      APIToken
 	MembershipID  uuid.UUID
 	UserID        uuid.UUID
-	Handle        string
 	Timezone      string
 	GardenName    string
 	OwnerName     string
@@ -207,7 +206,6 @@ func (q *Queries) ListTokenDeadlines(ctx context.Context, arg ListTokenDeadlines
 			&i.APIToken.RevokedAt,
 			&i.MembershipID,
 			&i.UserID,
-			&i.Handle,
 			&i.Timezone,
 			&i.GardenName,
 			&i.OwnerName,

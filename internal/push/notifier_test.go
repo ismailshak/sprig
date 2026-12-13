@@ -85,7 +85,7 @@ func TestNotifier_TheActivitySentLineHoldsTheRecipientsUserIDAndGardenID(t *test
 	notifier.SendActivity(t.Context(), rosewoodID, ellieID, wateredDoris)
 	notifier.Wait()
 
-	checkLoggedIDs(t, &buf, "activity sent", "sam", samID, rosewoodID)
+	checkLoggedIDs(t, &buf, "activity sent", samID, rosewoodID, "sam", "Rosewood")
 }
 
 func TestNotifier_ReachesBothBrowsersAMemberHasSubscribed(t *testing.T) {

@@ -9,7 +9,7 @@
 -- name: ListDigestMembers :many
 SELECT membership.id AS membership_id, membership.garden_id, membership.user_id, membership.digest_hour,
     membership.remind_again_at,
-    app_user.handle, app_user.timezone, garden.name AS garden_name,
+    app_user.timezone, garden.name AS garden_name,
     coalesce((SELECT max(send_key) FROM notification_send
         WHERE notification_send.membership_id = membership.id AND notification_send.kind = 'digest'), '')::text AS sent_through
 FROM membership
@@ -29,7 +29,7 @@ ORDER BY membership.created_at, membership.id;
 -- name: ListWaitingReminders :many
 SELECT membership.id AS membership_id, membership.garden_id, membership.user_id,
     membership.remind_again_at::timestamptz AS remind_again_at,
-    app_user.handle, app_user.timezone, garden.name AS garden_name,
+    app_user.timezone, garden.name AS garden_name,
     EXISTS (SELECT 1 FROM notification_preference
         WHERE notification_preference.membership_id = membership.id
           AND notification_preference.kind = 'digest' AND notification_preference.enabled) AS digest_on
