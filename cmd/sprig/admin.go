@@ -19,15 +19,17 @@ import (
 // server.
 func admin(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer) error {
 	unknown := fmt.Errorf("unknown admin command %q: the commands are invite and setup", strings.Join(args, " "))
-	if len(args) == 0 {
-		return unknown
+	var command string
+	var rest []string
+	if len(args) > 0 {
+		command, rest = args[0], args[1:]
 	}
-	switch args[0] {
+	switch command {
 	case "invite":
 		flags := flag.NewFlagSet("sprig admin invite", flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
 		handle := flags.String("user", "", "the handle of the account the sign-in link is for")
-		if err := flags.Parse(args[1:]); err != nil {
+		if err := flags.Parse(rest); err != nil {
 			return fmt.Errorf("sprig admin invite: %w", err)
 		}
 		if *handle == "" || flags.NArg() > 0 {
@@ -68,7 +70,7 @@ func adminInvite(ctx context.Context, getenv func(string) string, stdout io.Writ
 	}
 	expires := made.Invite.ExpiresAt.In(locationOf(made.User.Timezone)).Format("2 January 2006")
 	_, err = fmt.Fprintf(stdout, "%s\nThe sign-in link adds a passkey to %s's account. It works once, until %s.\n",
-		cfg.baseURL.JoinPath(sprighttp.InvitedPath(made.Token)), made.User.DisplayName, expires)
+		cfg.baseURL.String()+sprighttp.InvitedPath(made.Token), made.User.DisplayName, expires)
 	return err
 }
 
@@ -92,7 +94,7 @@ func adminSetup(ctx context.Context, getenv func(string) string, stdout io.Write
 	}
 	expires := made.Link.ExpiresAt.In(time.Local).Format("2 January 2006")
 	_, err = fmt.Fprintf(stdout, "%s\nThe setup link sets up one garden. It works once, until %s.\n",
-		cfg.baseURL.JoinPath(sprighttp.SetupLinkPath(made.Token)), expires)
+		cfg.baseURL.String()+sprighttp.SetupLinkPath(made.Token), expires)
 	return err
 }
 
