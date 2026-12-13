@@ -125,7 +125,7 @@ func (q *Queries) CreateAccount(ctx context.Context, id uuid.UUID, displayName, 
 		}
 		return user, nil
 	}
-	return AppUser{}, fmt.Errorf("no free handle for %q in %d attempts", displayName, handleAttempts)
+	return AppUser{}, fmt.Errorf("no free handle in %d attempts", handleAttempts)
 }
 
 // FreeHandle returns a handle no account holds for displayName: the slug of
@@ -144,5 +144,5 @@ func (q *Queries) FreeHandle(ctx context.Context, displayName string) (string, e
 			return candidate, nil
 		}
 	}
-	return "", fmt.Errorf("no free handle for %q in %d attempts", displayName, handleAttempts)
+	return "", fmt.Errorf("no free handle in %d attempts", handleAttempts)
 }

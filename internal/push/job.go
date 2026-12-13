@@ -86,10 +86,10 @@ func wakeJob(wake chan<- struct{}) {
 // only offers names the zone database knows, so an unknown one means the row
 // was written some other way. It is logged and read as UTC, the fallback the
 // pages use for the same column.
-func locationOf(logger *slog.Logger, userID uuid.UUID, handle, timezone string) *time.Location {
+func locationOf(logger *slog.Logger, userID uuid.UUID, timezone string) *time.Location {
 	loc, err := time.LoadLocation(timezone)
 	if err != nil {
-		logger.Warn("timezone unknown", "user", handle, "user_id", userID, "timezone", timezone)
+		logger.Warn("timezone unknown", "user_id", userID, "timezone", timezone)
 		return time.UTC
 	}
 	return loc

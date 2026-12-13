@@ -72,10 +72,8 @@ func (q *Queries) GetPushSubscriptionByEndpoint(ctx context.Context, userID uuid
 }
 
 const listActivitySubscriptions = `-- name: ListActivitySubscriptions :many
-SELECT push_subscription.id, push_subscription.user_id, push_subscription.endpoint, push_subscription.p256dh_key, push_subscription.auth_key, push_subscription.user_agent, push_subscription.created_at, push_subscription.last_sent_at, app_user.handle, garden.name AS garden_name
+SELECT push_subscription.id, push_subscription.user_id, push_subscription.endpoint, push_subscription.p256dh_key, push_subscription.auth_key, push_subscription.user_agent, push_subscription.created_at, push_subscription.last_sent_at
 FROM membership
-JOIN app_user ON app_user.id = membership.user_id
-JOIN garden ON garden.id = membership.garden_id
 JOIN notification_preference ON notification_preference.membership_id = membership.id
     AND notification_preference.kind = 'activity' AND notification_preference.enabled
 JOIN push_subscription ON push_subscription.user_id = membership.user_id
@@ -93,8 +91,6 @@ type ListActivitySubscriptionsParams struct {
 
 type ListActivitySubscriptionsRow struct {
 	PushSubscription PushSubscription
-	Handle           string
-	GardenName       string
 }
 
 // The browsers to notify when @actor_id logs care in the garden: every push
@@ -118,8 +114,6 @@ func (q *Queries) ListActivitySubscriptions(ctx context.Context, arg ListActivit
 			&i.PushSubscription.UserAgent,
 			&i.PushSubscription.CreatedAt,
 			&i.PushSubscription.LastSentAt,
-			&i.Handle,
-			&i.GardenName,
 		); err != nil {
 			return nil, err
 		}

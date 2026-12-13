@@ -112,7 +112,7 @@ func (d *Deadlines) sendDue(ctx context.Context) (time.Time, error) {
 	}
 	for _, row := range tokens {
 		token := row.APIToken
-		to := recipient{membershipID: row.MembershipID, gardenID: token.GardenID, userID: row.UserID, handle: row.Handle, garden: row.GardenName}
+		to := recipient{membershipID: row.MembershipID, gardenID: token.GardenID, userID: row.UserID}
 		warnAt := token.ExpiresAt.Add(-warnBefore)
 		// A token made with a week or less to live gets no warning, because it
 		// would arrive the moment the token was made. A warning missed while
@@ -124,7 +124,7 @@ func (d *Deadlines) sendDue(ctx context.Context) (time.Time, error) {
 			case warnAt.After(now):
 				soonest(warnAt)
 			case now.Before(token.ExpiresAt):
-				loc := locationOf(d.logger, row.UserID, row.Handle, row.Timezone)
+				loc := locationOf(d.logger, row.UserID, row.Timezone)
 				n := tokenExpiringNotification(GardenNamed(row.GardenName, row.OwnerName, row.RecipientOwns), token, loc, d.tokensURL)
 				err := d.send(ctx, to, tokenExpiringKind, token.ID.String(), n, now)
 				if err != nil && failed(err, "token expiring not sent", to.logArgs("token", token.Prefix)...) {
@@ -152,10 +152,10 @@ func (d *Deadlines) sendDue(ctx context.Context) (time.Time, error) {
 			soonest(row.EndsAt)
 			continue
 		}
-		to := recipient{membershipID: row.MembershipID, gardenID: row.GardenID, userID: row.UserID, handle: row.Handle, garden: row.GardenName}
+		to := recipient{membershipID: row.MembershipID, gardenID: row.GardenID, userID: row.UserID}
 		n := sittingEndedNotification(row, d.peopleURL)
 		err := d.send(ctx, to, sittingEndedKind, sittingKey(row.SittingID, row.EndsAt), n, now)
-		if err != nil && failed(err, "sitting ended not sent", to.logArgs("sitter", row.SitterName)...) {
+		if err != nil && failed(err, "sitting ended not sent", to.logArgs("sitting_id", row.SittingID)...) {
 			return time.Time{}, err
 		}
 	}
@@ -170,20 +170,19 @@ func sittingKey(membershipID uuid.UUID, endsAt time.Time) string {
 }
 
 // recipient is the member one notification goes to. garden is the garden's
-// name.
+// name. Only the digest sets it, because the digest's title is the garden name.
 type recipient struct {
 	membershipID uuid.UUID
 	gardenID     uuid.UUID
 	userID       uuid.UUID
-	handle       string
 	garden       string
 }
 
-// logArgs returns r's handle, user id, garden name and garden id as slog
-// arguments, followed by args. user_id and garden_id are the keys request log
-// lines use, so one filter finds an account's requests and its notifications.
+// logArgs returns r's user id and garden id as slog arguments, followed by
+// args. user_id and garden_id are the keys request log lines use, so one
+// filter finds an account's requests and its notifications.
 func (r recipient) logArgs(args ...any) []any {
-	return append([]any{"user", r.handle, "user_id", r.userID, "garden", r.garden, "garden_id", r.gardenID}, args...)
+	return append([]any{"user_id", r.userID, "garden_id", r.gardenID}, args...)
 }
 
 // send claims the recipient's ledger row for kind and key and sends n to each
@@ -210,7 +209,7 @@ func (d *Deadlines) send(ctx context.Context, to recipient, kind, key string, n 
 		if err != nil {
 			return fmt.Errorf("listing the browsers: %w", err)
 		}
-		sent, err := deliver(ctx, d.logger, q, d.sender, to.userID, to.handle, subscriptions, n, now)
+		sent, err := deliver(ctx, d.logger, q, d.sender, to.userID, subscriptions, n, now)
 		if err != nil {
 			return err
 		}
