@@ -108,14 +108,14 @@ func (d *Digest) sendDue(ctx context.Context) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("listing who has a reminder waiting: %w", err)
 	}
 	for _, member := range reminders {
-		to := recipient{membershipID: member.MembershipID, gardenID: member.GardenID, userID: member.UserID, handle: member.Handle, garden: member.GardenName}
+		to := recipient{membershipID: member.MembershipID, gardenID: member.GardenID, userID: member.UserID, garden: member.GardenName}
 		at := member.RemindAgainAt
 		if at.After(now) {
 			d.logger.Debug("reminder not due", to.logArgs("at", at)...)
 			soonest(at)
 			continue
 		}
-		loc := locationOf(d.logger, member.UserID, member.Handle, member.Timezone)
+		loc := locationOf(d.logger, member.UserID, member.Timezone)
 		if err := d.sendReminder(ctx, to, loc, at, member.DigestOn, now); err != nil {
 			if ctx.Err() != nil {
 				return time.Time{}, err
@@ -130,8 +130,8 @@ func (d *Digest) sendDue(ctx context.Context) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("listing who gets a digest: %w", err)
 	}
 	for _, member := range members {
-		to := recipient{membershipID: member.MembershipID, gardenID: member.GardenID, userID: member.UserID, handle: member.Handle, garden: member.GardenName}
-		loc := locationOf(d.logger, member.UserID, member.Handle, member.Timezone)
+		to := recipient{membershipID: member.MembershipID, gardenID: member.GardenID, userID: member.UserID, garden: member.GardenName}
+		loc := locationOf(d.logger, member.UserID, member.Timezone)
 		at, key, skipped := nextDigest(int(member.DigestHour), loc, member.SentThrough, now)
 		snoozed := snoozedDate(member.RemindAgainAt, loc, now)
 		if !skipped.IsZero() && DigestKey(skipped.In(loc)) != snoozed && !d.skipped[member.MembershipID].Equal(skipped) {
@@ -181,8 +181,8 @@ func snoozedDate(reminder *time.Time, loc *time.Location, now time.Time) string 
 // hour.
 func (d *Digest) SendToday(ctx context.Context, membership store.Membership, user store.AppUser, garden store.Garden) error {
 	now := d.now()
-	loc := locationOf(d.logger, user.ID, user.Handle, user.Timezone)
-	to := recipient{membershipID: membership.ID, gardenID: garden.ID, userID: user.ID, handle: user.Handle, garden: garden.Name}
+	loc := locationOf(d.logger, user.ID, user.Timezone)
+	to := recipient{membershipID: membership.ID, gardenID: garden.ID, userID: user.ID, garden: garden.Name}
 	return d.send(ctx, to, loc, DigestKey(now.In(loc)), now)
 }
 
@@ -326,7 +326,7 @@ func (d *Digest) deliver(ctx context.Context, q *store.Queries, to recipient, no
 	if err != nil {
 		return 0, fmt.Errorf("listing the browsers: %w", err)
 	}
-	return deliver(ctx, d.logger, q, d.sender, to.userID, to.handle, subscriptions, notification, now)
+	return deliver(ctx, d.logger, q, d.sender, to.userID, subscriptions, notification, now)
 }
 
 // digestOf builds the notification for a garden: every care overdue or due

@@ -156,7 +156,7 @@ RETURNING *;
 -- name: ListSittingDeadlines :many
 SELECT sitting.id AS sitting_id, sitting.expires_at::timestamptz AS ends_at,
     sitter.display_name AS sitter_name, garden.id AS garden_id, garden.name AS garden_name,
-    recipient.id AS membership_id, recipient.user_id, app_user.handle,
+    recipient.id AS membership_id, recipient.user_id,
     (recipient.id = sitting.id)::boolean AS is_sitter,
     coalesce(owner.display_name, '')::text AS owner_name,
     coalesce(owner.id = recipient.user_id, false)::boolean AS recipient_owns
@@ -166,7 +166,6 @@ JOIN garden ON garden.id = sitting.garden_id
 JOIN membership recipient ON recipient.garden_id = sitting.garden_id
     AND (recipient.id = sitting.id
         OR (recipient.user_id = sitting.invited_by AND (recipient.expires_at IS NULL OR recipient.expires_at > @now::timestamptz)))
-JOIN app_user ON app_user.id = recipient.user_id
 LEFT JOIN LATERAL (
     SELECT app_user.id, app_user.display_name
     FROM membership o

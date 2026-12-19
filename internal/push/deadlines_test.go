@@ -140,7 +140,7 @@ func TestDeadlines_TheTokenExpiringLineHoldsTheUserIDAndTheTokensGardenID(t *tes
 		t.Fatalf("sendDue: %v", err)
 	}
 
-	checkLoggedIDs(t, &buf, "deadline notification sent", "ellie", ellieID, rosewoodID)
+	checkLoggedIDs(t, &buf, "deadline notification sent", ellieID, rosewoodID, "ellie", "Rosewood")
 }
 
 func TestDeadlines_ATokenMadeWithAWeekOrLessToLiveGetsNoWarning(t *testing.T) {
@@ -381,7 +381,7 @@ func TestDeadlines_TheSittingEndedLineHoldsTheUserIDAndTheSittingsGardenID(t *te
 		t.Fatalf("sendDue: %v", err)
 	}
 
-	checkLoggedIDs(t, &buf, "deadline notification sent", "sam", samID, rosewoodID)
+	checkLoggedIDs(t, &buf, "deadline notification sent", samID, rosewoodID, "sam", "Rosewood")
 }
 
 func TestDeadlines_ASittingRenewedBeforeItsEndDateMovesTheNextLookAndSendsNothing(t *testing.T) {
@@ -518,9 +518,10 @@ func TestListTokenDeadlines_EachRowNamesTheGardensOwnerAndWhetherTheRecipientIsT
 	}
 	// Ellie owns Rosewood and Robin owns Upstairs, so Sam's two rows name
 	// different people.
+	handles := map[uuid.UUID]string{ellieID: "ellie", samID: "sam"}
 	got := make([]string, 0, len(rows))
 	for _, row := range rows {
-		got = append(got, fmt.Sprintf("%s %s %s %t", row.Handle, row.GardenName, row.OwnerName, row.RecipientOwns))
+		got = append(got, fmt.Sprintf("%s %s %s %t", handles[row.UserID], row.GardenName, row.OwnerName, row.RecipientOwns))
 	}
 	want := []string{"ellie Rosewood Ellie true", "sam Rosewood Ellie false", "sam Upstairs Robin false"}
 	if !slices.Equal(got, want) {
@@ -548,9 +549,10 @@ func TestListSittingDeadlines_EachRowNamesTheGardensOwnerAndWhetherTheRecipientI
 	}
 	// Ellie owns Rosewood and Robin owns Upstairs, so Sam's two rows name
 	// different people.
+	handles := map[uuid.UUID]string{ellieID: "ellie", samID: "sam"}
 	got := make([]string, 0, len(rows))
 	for _, row := range rows {
-		got = append(got, fmt.Sprintf("%s %s %s %t", row.Handle, row.GardenName, row.OwnerName, row.RecipientOwns))
+		got = append(got, fmt.Sprintf("%s %s %s %t", handles[row.UserID], row.GardenName, row.OwnerName, row.RecipientOwns))
 	}
 	want := []string{"sam Rosewood Ellie false", "ellie Rosewood Ellie true", "sam Upstairs Robin false"}
 	if !slices.Equal(got, want) {

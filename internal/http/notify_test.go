@@ -3,9 +3,11 @@ package http
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,7 +85,7 @@ func TestStorageNotification_IsSentAndClearedAfterTheClientClosesTheConnection(t
 
 // The queries run on a rolled-back transaction, so reading the garden's photo
 // usage fails.
-func TestStorageNotification_AnErrorDuringASignedInRequestLogsTheUserAndGardenIDs(t *testing.T) {
+func TestStorageNotification_AnErrorDuringASignedInRequestLogsIDsAndNoNames(t *testing.T) {
 	tx := pgtest.Tx(t, migrateSchema)
 	if err := tx.Rollback(t.Context()); err != nil {
 		t.Fatal(err)
@@ -101,4 +103,11 @@ func TestStorageNotification_AnErrorDuringASignedInRequestLogsTheUserAndGardenID
 
 	line := lineWithMessage(t, logLines(t, &buf), "storage not checked")
 	checkIDs(t, line, map[string]string{"user_id": principal.User.ID.String(), "garden_id": principal.Garden.ID.String()})
+	for key, value := range line {
+		for _, name := range []string{principal.User.Handle, principal.Garden.Name} {
+			if strings.Contains(fmt.Sprint(value), name) {
+				t.Errorf("%s = %v, want no %q", key, value, name)
+			}
+		}
+	}
 }

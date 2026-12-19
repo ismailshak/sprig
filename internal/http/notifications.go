@@ -338,7 +338,7 @@ func (h *notifications) subscribeBrowser(w http.ResponseWriter, r *http.Request)
 	// written by hand. The host is logged and the endpoint is not, because
 	// anyone holding the whole endpoint URL can push to that browser.
 	if !public {
-		h.logger.WarnContext(r.Context(), "refuse the push endpoint's host", slog.String("user", principal.User.Handle), slog.String("host", host))
+		h.logger.WarnContext(r.Context(), "refuse the push endpoint's host", slog.String("host", host))
 		h.templates.badRequest(w, r)
 		return
 	}
