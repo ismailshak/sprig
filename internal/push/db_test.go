@@ -30,8 +30,8 @@ func migrateSchema(ctx context.Context, databaseURL string) error {
 }
 
 // checkLoggedIDs fails the test unless the first JSON line in buf with msg
-// message and user handle has user_id userID and garden_id gardenID.
-func checkLoggedIDs(t *testing.T, buf *bytes.Buffer, message, handle string, userID, gardenID uuid.UUID) {
+// message and user_id userID has garden_id gardenID and contains none of names.
+func checkLoggedIDs(t *testing.T, buf *bytes.Buffer, message string, userID, gardenID uuid.UUID, names ...string) {
 	t.Helper()
 
 	for logged := range strings.Lines(buf.String()) {
@@ -39,13 +39,18 @@ func checkLoggedIDs(t *testing.T, buf *bytes.Buffer, message, handle string, use
 		if err := json.Unmarshal([]byte(logged), &entry); err != nil {
 			t.Fatalf("log line %q is not JSON: %v", logged, err)
 		}
-		if entry["msg"] != message || entry["user"] != handle {
+		if entry["msg"] != message || entry["user_id"] != userID.String() {
 			continue
 		}
-		if entry["user_id"] != userID.String() || entry["garden_id"] != gardenID.String() {
-			t.Errorf("user_id = %v and garden_id = %v, want %s and %s", entry["user_id"], entry["garden_id"], userID, gardenID)
+		if entry["garden_id"] != gardenID.String() {
+			t.Errorf("garden_id = %v, want %s", entry["garden_id"], gardenID)
+		}
+		for _, name := range names {
+			if strings.Contains(logged, name) {
+				t.Errorf("the line %q contains %q", logged, name)
+			}
 		}
 		return
 	}
-	t.Fatalf("no %q line for %s: %s", message, handle, buf.String())
+	t.Fatalf("no %q line for %s: %s", message, userID, buf.String())
 }

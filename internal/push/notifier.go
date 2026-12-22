@@ -132,12 +132,12 @@ func (p *Notifier) sendActivity(ctx context.Context, gardenID, actor uuid.UUID, 
 			subscriptions = append(subscriptions, rows[i].PushSubscription)
 			i++
 		}
-		sent, err := deliver(ctx, p.logger, p.queries, p.sender, member.PushSubscription.UserID, member.Handle, subscriptions, n, now)
+		sent, err := deliver(ctx, p.logger, p.queries, p.sender, member.PushSubscription.UserID, subscriptions, n, now)
 		if err != nil {
-			p.logger.Error("activity not sent", "user", member.Handle, "user_id", member.PushSubscription.UserID, "garden", member.GardenName, "garden_id", gardenID, "err", err)
+			p.logger.Error("activity not sent", "user_id", member.PushSubscription.UserID, "garden_id", gardenID, "err", err)
 			continue
 		}
-		p.logger.Info("activity sent", "user", member.Handle, "user_id", member.PushSubscription.UserID, "garden", member.GardenName, "garden_id", gardenID, "browsers", sent)
+		p.logger.Info("activity sent", "user_id", member.PushSubscription.UserID, "garden_id", gardenID, "browsers", sent)
 	}
 }
 
@@ -145,13 +145,13 @@ func (p *Notifier) sendToUser(ctx context.Context, user store.AppUser, n Notific
 	now := p.now()
 	subscriptions, err := p.queries.ListPushSubscriptions(ctx, user.ID)
 	if err != nil {
-		p.logger.Error("notification not sent", "user", user.Handle, "user_id", user.ID, "title", n.Title, "err", err)
+		p.logger.Error("notification not sent", "user_id", user.ID, "title", n.Title, "err", err)
 		return
 	}
-	sent, err := deliver(ctx, p.logger, p.queries, p.sender, user.ID, user.Handle, subscriptions, n, now)
+	sent, err := deliver(ctx, p.logger, p.queries, p.sender, user.ID, subscriptions, n, now)
 	if err != nil {
-		p.logger.Error("notification not sent", "user", user.Handle, "user_id", user.ID, "title", n.Title, "err", err)
+		p.logger.Error("notification not sent", "user_id", user.ID, "title", n.Title, "err", err)
 		return
 	}
-	p.logger.Info("notification sent", "user", user.Handle, "user_id", user.ID, "title", n.Title, "browsers", sent)
+	p.logger.Info("notification sent", "user_id", user.ID, "title", n.Title, "browsers", sent)
 }

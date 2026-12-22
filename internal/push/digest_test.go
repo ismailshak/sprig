@@ -274,7 +274,7 @@ func TestSendDue_TheDigestSentLineHoldsTheUserIDAndGardenID(t *testing.T) {
 		t.Fatalf("sendDue: %v", err)
 	}
 
-	checkLoggedIDs(t, &buf, "digest sent", "ellie", ellieID, rosewoodID)
+	checkLoggedIDs(t, &buf, "digest sent", ellieID, rosewoodID, "ellie", "Rosewood")
 }
 
 func TestSendDue_LookingAgainTheSameDaySendsNothingMore(t *testing.T) {
@@ -1029,7 +1029,7 @@ func TestBuild_TheDigestHasTheGardensTagAndOpensToday(t *testing.T) {
 	service := newPushService(t, http.StatusCreated)
 	seedRosewood(t, tx, service)
 	digest := newDigest(t, tx, service, fixed(noon))
-	ellie := recipient{membershipID: ellieMembershipID, gardenID: rosewoodID, userID: ellieID, handle: "ellie", garden: "Rosewood"}
+	ellie := recipient{membershipID: ellieMembershipID, gardenID: rosewoodID, userID: ellieID, garden: "Rosewood"}
 
 	got, items, err := digest.build(t.Context(), digest.queries, ellie, zone(t, "Europe/London"), noon)
 

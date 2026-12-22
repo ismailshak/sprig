@@ -63,7 +63,7 @@ func (q *Queries) DeleteNotificationSends(ctx context.Context, arg DeleteNotific
 const listDigestMembers = `-- name: ListDigestMembers :many
 SELECT membership.id AS membership_id, membership.garden_id, membership.user_id, membership.digest_hour,
     membership.remind_again_at,
-    app_user.handle, app_user.timezone, garden.name AS garden_name,
+    app_user.timezone, garden.name AS garden_name,
     coalesce((SELECT max(send_key) FROM notification_send
         WHERE notification_send.membership_id = membership.id AND notification_send.kind = 'digest'), '')::text AS sent_through
 FROM membership
@@ -82,7 +82,6 @@ type ListDigestMembersRow struct {
 	UserID        uuid.UUID
 	DigestHour    int16
 	RemindAgainAt *time.Time
-	Handle        string
 	Timezone      string
 	GardenName    string
 	SentThrough   string
@@ -111,7 +110,6 @@ func (q *Queries) ListDigestMembers(ctx context.Context, now time.Time) ([]ListD
 			&i.UserID,
 			&i.DigestHour,
 			&i.RemindAgainAt,
-			&i.Handle,
 			&i.Timezone,
 			&i.GardenName,
 			&i.SentThrough,
@@ -129,7 +127,7 @@ func (q *Queries) ListDigestMembers(ctx context.Context, now time.Time) ([]ListD
 const listWaitingReminders = `-- name: ListWaitingReminders :many
 SELECT membership.id AS membership_id, membership.garden_id, membership.user_id,
     membership.remind_again_at::timestamptz AS remind_again_at,
-    app_user.handle, app_user.timezone, garden.name AS garden_name,
+    app_user.timezone, garden.name AS garden_name,
     EXISTS (SELECT 1 FROM notification_preference
         WHERE notification_preference.membership_id = membership.id
           AND notification_preference.kind = 'digest' AND notification_preference.enabled) AS digest_on
@@ -147,7 +145,6 @@ type ListWaitingRemindersRow struct {
 	GardenID      uuid.UUID
 	UserID        uuid.UUID
 	RemindAgainAt time.Time
-	Handle        string
 	Timezone      string
 	GardenName    string
 	DigestOn      bool
@@ -172,7 +169,6 @@ func (q *Queries) ListWaitingReminders(ctx context.Context, now time.Time) ([]Li
 			&i.GardenID,
 			&i.UserID,
 			&i.RemindAgainAt,
-			&i.Handle,
 			&i.Timezone,
 			&i.GardenName,
 			&i.DigestOn,

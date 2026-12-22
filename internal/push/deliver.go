@@ -14,9 +14,9 @@ import (
 // deliver sends n to each of one person's browsers and returns the number of
 // successful sends. A push failure is logged and the next browser tried, so
 // the only error returned is a database failure.
-func deliver(ctx context.Context, logger *slog.Logger, q *store.Queries, sender *Sender, userID uuid.UUID, handle string, subscriptions []store.PushSubscription, n Notification, now time.Time) (int, error) {
+func deliver(ctx context.Context, logger *slog.Logger, q *store.Queries, sender *Sender, userID uuid.UUID, subscriptions []store.PushSubscription, n Notification, now time.Time) (int, error) {
 	if len(subscriptions) == 0 {
-		logger.Debug("no browser subscribed", "user", handle, "user_id", userID)
+		logger.Debug("no browser subscribed", "user_id", userID)
 	}
 	sent := 0
 	for _, subscription := range subscriptions {
@@ -25,11 +25,11 @@ func deliver(ctx context.Context, logger *slog.Logger, q *store.Queries, sender 
 		case errors.As(err, &write):
 			return sent, err
 		case errors.Is(err, ErrGone):
-			logger.Info("browser gone", "user", handle, "user_id", userID, "user_agent", userAgentOf(subscription))
+			logger.Info("browser gone", "user_id", userID, "user_agent", userAgentOf(subscription))
 		case err != nil:
-			logger.Error("push failed", "user", handle, "user_id", userID, "user_agent", userAgentOf(subscription), "err", err)
+			logger.Error("push failed", "user_id", userID, "user_agent", userAgentOf(subscription), "err", err)
 		default:
-			logger.Debug("push sent", "user", handle, "user_id", userID, "service", serviceOf(subscription.Endpoint), "user_agent", userAgentOf(subscription))
+			logger.Debug("push sent", "user_id", userID, "service", serviceOf(subscription.Endpoint), "user_agent", userAgentOf(subscription))
 			sent++
 		}
 	}

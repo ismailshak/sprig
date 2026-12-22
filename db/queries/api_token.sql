@@ -42,7 +42,7 @@ UPDATE api_token SET last_used_at = @now::timestamptz WHERE token_hash = @token_
 -- @garden_id because the job runs across every garden.
 -- name: ListTokenDeadlines :many
 SELECT sqlc.embed(api_token), membership.id AS membership_id, membership.user_id,
-    app_user.handle, app_user.timezone, garden.name AS garden_name,
+    app_user.timezone, garden.name AS garden_name,
     coalesce(owner.display_name, '')::text AS owner_name,
     coalesce(owner.id = membership.user_id, false)::boolean AS recipient_owns
 FROM api_token
